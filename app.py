@@ -2,8 +2,9 @@ import os
 import streamlit as st
 from dotenv import load_dotenv, find_dotenv
 from langchain_groq import ChatGroq
-from langchain_core.prompts import ChatPromptTemplate, MessagesPlaceholder
 from langchain_core.messages import HumanMessage, AIMessage, SystemMessage
+import pypdf
+import io
 
 # Page Configuration
 st.set_page_config(
@@ -20,9 +21,21 @@ load_dotenv(find_dotenv())
 default_groq_key = os.getenv("GROQ_API_KEY", "")
 langchain_api_key = os.getenv("LANGCHAIN_API_KEY", "")
 
+# Initialize Session State
+if "messages" not in st.session_state:
+    st.session_state.messages = [
+        {"role": "assistant", "content": "Hello! I am your AI assistant powered by Groq and LangChain. How can I help you today?"}
+    ]
+if "doc_content" not in st.session_state:
+    st.session_state.doc_content = ""
+if "doc_name" not in st.session_state:
+    st.session_state.doc_name = ""
+if "pending_prompt" not in st.session_state:
+    st.session_state.pending_prompt = None
+
 # Sidebar: Configuration
 with st.sidebar:
-    st.header("⚙️ Configuration")
+    st.header("⚙️ Settings & Controls")
 
     # Groq API Key Input
     groq_api_key = st.text_input(
@@ -43,7 +56,7 @@ with st.sidebar:
             st.success("✅ LangSmith Tracing: Active")
         else:
             os.environ["LANGCHAIN_TRACING_V2"] = "false"
-            st.info("ℹ️ Tracing disabled (LANGCHAIN_API_KEY in .env must be a valid LangSmith key starting with `lsv2_`).")
+            st.info("ℹ️ Tracing disabled (requires a valid `lsv2_...` LangSmith key in `.env`).")
     else:
         os.environ["LANGCHAIN_TRACING_V2"] = "false"
         st.caption("No LangSmith API key detected.")
@@ -51,15 +64,13 @@ with st.sidebar:
     st.markdown("---")
     st.subheader("🧠 Model Settings")
 
-    # Preferred English Groq Chat Models
     preferred_models = [
         "openai/gpt-oss-120b",
         "openai/gpt-oss-20b",
         "qwen/qwen3.8-27b"
     ]
     available_models = list(preferred_models)
-    
-    # Attempt to fetch dynamic models if groq_api_key is available
+
     if groq_api_key:
         try:
             from groq import Groq
@@ -69,7 +80,6 @@ with st.sidebar:
                 if not any(x in m.id.lower() for x in ["whisper", "guard", "safeguard", "orpheus", "allam"])
             ]
             if fetched_models:
-                # Keep preferred models at the top
                 available_models = [m for m in preferred_models if m in fetched_models] + [
                     m for m in fetched_models if m not in preferred_models
                 ]
@@ -82,7 +92,7 @@ with st.sidebar:
         "Select Model",
         options=available_models,
         index=default_idx,
-        help="openai/gpt-oss-120b is recommended for high-quality English conversations."
+        help="openai/gpt-oss-120b provides deep reasoning and natural English responses."
     )
 
     temperature = st.slider(
@@ -97,31 +107,119 @@ with st.sidebar:
     system_prompt = st.text_area(
         "System Prompt",
         value="You are a helpful, respectful, and intelligent AI assistant powered by Groq and LangChain. Always respond clearly and fluently in English, unless the user explicitly asks you to speak in another language.",
-        height=110
+        height=100
     )
 
+    # Document Upload (PDF / TXT Q&A)
     st.markdown("---")
+    st.subheader("📄 Document Q&A (Optional)")
+    uploaded_file = st.file_uploader("Upload a PDF or TXT file for context", type=["pdf", "txt"])
+
+    if uploaded_file is not None and uploaded_file.name != st.session_state.doc_name:
+        with st.spinner("Extracting text from document..."):
+            try:
+                extracted_text = ""
+                if uploaded_file.name.endswith(".pdf"):
+                    pdf_reader = pypdf.PdfReader(io.BytesIO(uploaded_file.read()))
+                    pages_text = [page.extract_text() or "" for page in pdf_reader.pages]
+                    extracted_text = "\n".join(pages_text)
+                else:
+                    extracted_text = uploaded_file.read().decode("utf-8", errors="ignore")
+
+                # Cap document context to prevent exceeding token limits (~25,000 chars)
+                max_chars = 25000
+                if len(extracted_text) > max_chars:
+                    extracted_text = extracted_text[:max_chars] + "\n...[Content truncated for context window]..."
+
+                st.session_state.doc_content = extracted_text
+                st.session_state.doc_name = uploaded_file.name
+                st.toast(f"✅ Loaded: {uploaded_file.name}", icon="📄")
+            except Exception as e:
+                st.error(f"Failed to read file: {e}")
+
+    if st.session_state.doc_content:
+        st.success(f"📎 Active Context: **{st.session_state.doc_name}** ({len(st.session_state.doc_content)} chars)")
+        if st.button("❌ Remove Document", use_container_width=True):
+            st.session_state.doc_content = ""
+            st.session_state.doc_name = ""
+            st.rerun()
+
+    # Conversation Management & Export
+    st.markdown("---")
+    st.subheader("💾 Conversation")
+    
+    # Format chat history for export
+    chat_export = f"# Chat Conversation Export\n**Model**: {selected_model}\n\n---\n\n"
+    for m in st.session_state.messages:
+        role_label = "**User**" if m["role"] == "user" else "**Assistant**"
+        chat_export += f"{role_label}:\n{m['content']}\n\n"
+
+    st.download_button(
+        label="📥 Export Chat (.md)",
+        data=chat_export,
+        file_name="chat_conversation.md",
+        mime="text/markdown",
+        use_container_width=True
+    )
+
     if st.button("🗑️ Clear Conversation", use_container_width=True):
-        st.session_state.messages = []
+        st.session_state.messages = [
+            {"role": "assistant", "content": "Hello! I am your AI assistant powered by Groq and LangChain. How can I help you today?"}
+        ]
+        st.session_state.pending_prompt = None
         st.rerun()
 
 # Main Header
 st.title("🤖 AI Chatbot")
 st.caption("Powered by **Groq High-Speed Inference** & **LangChain**")
 
-# Initialize Chat History in Session State
-if "messages" not in st.session_state:
-    st.session_state.messages = [
-        {"role": "assistant", "content": "Hello! I am your AI assistant powered by Groq and LangChain. How can I help you today?"}
-    ]
+if st.session_state.doc_name:
+    st.info(f"📄 **Document Context Loaded**: Currently chatting with context from `{st.session_state.doc_name}`.")
+
+# Render Quick Starter Suggestions if only welcome message exists
+if len(st.session_state.messages) <= 1:
+    st.markdown("##### 💡 Quick Starters")
+    col1, col2, col3 = st.columns(3)
+    if st.session_state.doc_name:
+        with col1:
+            if st.button("📊 Summarize this document", use_container_width=True):
+                st.session_state.pending_prompt = "Please provide a concise summary of the key points in this uploaded document."
+                st.rerun()
+        with col2:
+            if st.button("🔍 Find key action items", use_container_width=True):
+                st.session_state.pending_prompt = "What are the main action items or takeaways in this document?"
+                st.rerun()
+        with col3:
+            if st.button("❓ Quiz me on this file", use_container_width=True):
+                st.session_state.pending_prompt = "Create 3 quiz questions based on the uploaded document."
+                st.rerun()
+    else:
+        with col1:
+            if st.button("⚛️ Explain Quantum Computing", use_container_width=True):
+                st.session_state.pending_prompt = "Explain quantum computing in simple terms with an analogy."
+                st.rerun()
+        with col2:
+            if st.button("🐍 Python File Automation Script", use_container_width=True):
+                st.session_state.pending_prompt = "Write a Python script to automatically organize files in a folder by extension."
+                st.rerun()
+        with col3:
+            if st.button("✍️ Draft a Professional Email", use_container_width=True):
+                st.session_state.pending_prompt = "Help me draft a polite follow-up email after a job interview."
+                st.rerun()
 
 # Render Chat History
 for message in st.session_state.messages:
     with st.chat_message(message["role"]):
         st.markdown(message["content"])
 
-# Chat Input & Response Generation
-if user_input := st.chat_input("Type your message here..."):
+# Determine user input (either from chat box or starter pill)
+user_input = st.chat_input("Type your message here...")
+if not user_input and st.session_state.pending_prompt:
+    user_input = st.session_state.pending_prompt
+    st.session_state.pending_prompt = None
+
+# Process User Input
+if user_input:
     if not groq_api_key:
         st.error("⚠️ Please enter a valid Groq API key in the sidebar or provide it in your `.env` file.")
         st.stop()
@@ -137,8 +235,18 @@ if user_input := st.chat_input("Type your message here..."):
         full_response = ""
 
         try:
-            # Build LangChain prompt with chat history
-            langchain_messages = [SystemMessage(content=system_prompt)]
+            # Construct system prompt with optional document context
+            augmented_system_prompt = system_prompt
+            if st.session_state.doc_content:
+                augmented_system_prompt += (
+                    f"\n\n[ATTACHED DOCUMENT CONTEXT: {st.session_state.doc_name}]\n"
+                    f"{st.session_state.doc_content}\n"
+                    f"[END OF ATTACHED DOCUMENT CONTEXT]\n"
+                    "Please use the document context above to answer accurately when relevant."
+                )
+
+            # Build LangChain messages sequence
+            langchain_messages = [SystemMessage(content=augmented_system_prompt)]
             for msg in st.session_state.messages[:-1]:
                 if msg["role"] == "user":
                     langchain_messages.append(HumanMessage(content=msg["content"]))
@@ -153,7 +261,7 @@ if user_input := st.chat_input("Type your message here..."):
                 temperature=temperature
             )
 
-            # Stream response
+            # Stream response token by token
             for chunk in llm.stream(langchain_messages):
                 full_response += chunk.content
                 response_placeholder.markdown(full_response + "▌")

@@ -11,7 +11,7 @@ A high-performance, real-time conversational AI web application built with **Str
 
 ## 🌟 Overview
 
-This project provides a clean, responsive, and production-ready chat interface powered by modern open-weight language models via Groq. By utilizing **LangChain** for orchestration and **Groq's LPUs (Language Processing Units)**, the chatbot achieves near-instant token streaming with full multi-turn conversational context.
+This project provides a clean, responsive, and production-ready chat interface powered by modern open-weight language models via Groq. By utilizing **LangChain** for orchestration and **Groq's LPUs (Language Processing Units)**, the chatbot achieves near-instant token streaming with full multi-turn conversational context, document analysis, and chat export features.
 
 ---
 
@@ -19,36 +19,16 @@ This project provides a clean, responsive, and production-ready chat interface p
 
 - ⚡ **Ultra-Fast Token Streaming**: Real-time response streaming with negligible latency powered by Groq.
 - 💬 **Multi-Turn Conversational Memory**: Preserves context and conversation flow across interactions using Streamlit session state and LangChain message history.
+- 📄 **Document Q&A & Analysis (PDF & TXT)**: Upload any PDF or text file in the sidebar to ask questions and summarize documents in real-time.
+- 💡 **Quick Starter Prompts**: Context-aware starter suggestions to kickstart conversations instantly.
+- 📥 **Export Chat History**: Download the entire conversation as a formatted Markdown (`.md`) file with one click.
 - 🧠 **Dynamic Model Switching**: Select among state-of-the-art open models (e.g., `openai/gpt-oss-120b`, `openai/gpt-oss-20b`, `qwen/qwen3.8-27b`) directly from the sidebar.
 - ⚙️ **Interactive Controls**:
   - **Temperature Tuning**: Adjust output randomness/creativity on the fly (0.0 to 1.0).
   - **Custom System Prompt**: Modify the persona and behavior of the AI assistant in real-time.
   - **One-Click Conversation Reset**: Clear message history at any time.
 - 🔍 **LangSmith Tracing Integration**: Built-in support for observability and run tracking with LangChain / LangSmith.
-- 🛡️ **Clean & Secure Environment Handling**: Uses `python-dotenv` to safeguard API credentials.
-
----
-
-## 🏗️ Architecture
-
-```
-User (Browser)
-      │
-      ▼
-Streamlit UI (app.py)
-      │
-      ▼
-LangChain Core (Prompt Template & Message History)
-      │
-      ▼
-LangChain Groq (ChatGroq Interface)
-      │
-      ▼
-Groq Cloud API (LPU Inference Engine)
-      │
-      ▼
-Streaming Response back to Streamlit Web Interface
-```
+- 🛡️ **Clean & Secure Environment Handling**: Uses `python-dotenv` and `.gitignore` to safeguard API credentials.
 
 ---
 
@@ -57,7 +37,7 @@ Streaming Response back to Streamlit Web Interface
 ```text
 CHATBOT/
 ├── .env                # API keys and secrets (never committed to git)
-├── .gitignore          # Ignores sensitive and cache files
+├── .gitignore          # Protects sensitive and cache files
 ├── app.py              # Main Streamlit web application
 ├── requirements.txt    # Python dependencies
 └── README.md           # Project documentation
@@ -74,8 +54,8 @@ CHATBOT/
 
 ### 2. Clone the Repository
 ```bash
-git clone https://github.com/<your-username>/<your-repo-name>.git
-cd <your-repo-name>
+git clone https://github.com/ramaiah560/ChatBot-.git
+cd ChatBot-
 ```
 
 ### 3. Create and Activate a Virtual Environment
@@ -125,6 +105,7 @@ http://localhost:8501
 | **Streamlit** | Web UI and reactive frontend |
 | **LangChain Core & Community** | Prompt orchestration and message modeling |
 | **LangChain Groq (`langchain-groq`)** | Integration with Groq's high-speed chat models |
+| **PyPDF** | PDF text extraction and document processing |
 | **Python-Dotenv** | Secure environment variable management |
 
 ---
