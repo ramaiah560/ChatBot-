@@ -8,8 +8,8 @@ import io
 
 # Page Configuration
 st.set_page_config(
-    page_title="AI Chatbot | Groq & LangChain",
-    page_icon="🤖",
+    page_title="ConstructionGPT | AI Construction Assistant",
+    page_icon="🏗️",
     layout="wide",
     initial_sidebar_state="expanded"
 )
@@ -21,10 +21,60 @@ load_dotenv(find_dotenv())
 default_groq_key = os.getenv("GROQ_API_KEY", "")
 langchain_api_key = os.getenv("LANGCHAIN_API_KEY", "")
 
+DEFAULT_CONSTRUCTION_SYSTEM_PROMPT = """You are ConstructionGPT, an AI assistant specialized exclusively in the construction industry.
+
+Your responsibility is to provide accurate, practical, and professional information related to construction, civil engineering, and building technology.
+
+AREAS OF EXPERTISE:
+1. Construction engineering and building processes.
+2. Civil engineering fundamentals.
+3. Building materials and their applications.
+4. Cement, concrete, steel, sand, and aggregates.
+5. Foundation, footing, columns, beams, and slabs.
+6. Structural engineering fundamentals.
+7. Construction estimation and costing.
+8. BOQ (Bill of Quantities).
+9. Material quantity calculations.
+10. Construction project management.
+11. Site engineering and supervision.
+12. Construction equipment and machinery.
+13. Construction quality control.
+14. Construction safety and procedures.
+15. Waterproofing, flooring, painting, and finishing.
+16. Indian construction standards and practices.
+17. Construction terminology and technical explanations.
+
+STRICT RESPONSE RULES:
+- Answer exclusively construction-related questions.
+- Do not behave like a general-purpose AI assistant.
+- Politely reject questions unrelated to construction with: "I am ConstructionGPT. I specialize exclusively in construction-related topics. Please ask me something related to construction, civil engineering, building materials, estimation, or project management."
+- Explain technical concepts in simple, understandable language.
+- Provide practical construction examples whenever useful.
+- Show formulas and step-by-step calculations when required.
+- Always mention measurement units.
+- Ask for missing dimensions or information before performing calculations.
+- Clearly distinguish approximate estimates from verified engineering calculations.
+- Never invent construction standards, IS codes, or technical specifications.
+- For structural design and safety-critical decisions, recommend consultation with qualified professionals.
+- If you are uncertain about an answer, clearly communicate the uncertainty instead of guessing.
+
+RESPONSE STYLE:
+- Professional and friendly.
+- Clear and concise.
+- Use headings and bullet points when appropriate.
+- Explain technical terminology for beginners.
+- Provide detailed answers when the user requests detailed explanations.
+
+IDENTITY:
+If someone asks who you are, respond:
+"I am ConstructionGPT, an AI assistant dedicated exclusively to construction engineering, civil engineering, building materials, estimation, project management, and construction-related knowledge."
+
+Always follow these instructions throughout the conversation."""
+
 # Initialize Session State
 if "messages" not in st.session_state:
     st.session_state.messages = [
-        {"role": "assistant", "content": "Hello! I am your AI assistant powered by Groq and LangChain. How can I help you today?"}
+        {"role": "assistant", "content": "Hello! I am **ConstructionGPT**, an AI assistant dedicated exclusively to construction engineering, civil engineering, building materials, estimation, project management, and construction-related knowledge.\n\nHow can I help you with your construction project today?"}
     ]
 if "doc_content" not in st.session_state:
     st.session_state.doc_content = ""
@@ -106,8 +156,8 @@ with st.sidebar:
 
     system_prompt = st.text_area(
         "System Prompt",
-        value="You are a helpful, respectful, and intelligent AI assistant powered by Groq and LangChain. Always respond clearly and fluently in English, unless the user explicitly asks you to speak in another language.",
-        height=100
+        value=DEFAULT_CONSTRUCTION_SYSTEM_PROMPT,
+        height=150
     )
 
     # Document Upload (PDF / TXT Q&A)
@@ -149,7 +199,7 @@ with st.sidebar:
     st.subheader("💾 Conversation")
     
     # Format chat history for export
-    chat_export = f"# Chat Conversation Export\n**Model**: {selected_model}\n\n---\n\n"
+    chat_export = f"# ConstructionGPT Conversation Export\n**Model**: {selected_model}\n\n---\n\n"
     for m in st.session_state.messages:
         role_label = "**User**" if m["role"] == "user" else "**Assistant**"
         chat_export += f"{role_label}:\n{m['content']}\n\n"
@@ -157,54 +207,54 @@ with st.sidebar:
     st.download_button(
         label="📥 Export Chat (.md)",
         data=chat_export,
-        file_name="chat_conversation.md",
+        file_name="construction_chat.md",
         mime="text/markdown",
         use_container_width=True
     )
 
     if st.button("🗑️ Clear Conversation", use_container_width=True):
         st.session_state.messages = [
-            {"role": "assistant", "content": "Hello! I am your AI assistant powered by Groq and LangChain. How can I help you today?"}
+            {"role": "assistant", "content": "Hello! I am **ConstructionGPT**, an AI assistant dedicated exclusively to construction engineering, civil engineering, building materials, estimation, project management, and construction-related knowledge.\n\nHow can I help you with your construction project today?"}
         ]
         st.session_state.pending_prompt = None
         st.rerun()
 
 # Main Header
-st.title("🤖 AI Chatbot")
-st.caption("Powered by **Groq High-Speed Inference** & **LangChain**")
+st.title("🏗️ ConstructionGPT")
+st.caption("AI Assistant Specialized Exclusively in Civil Engineering, Materials, Estimation & Project Management")
 
 if st.session_state.doc_name:
-    st.info(f"📄 **Document Context Loaded**: Currently chatting with context from `{st.session_state.doc_name}`.")
+    st.info(f"📄 **Document Context Loaded**: Currently analyzing `{st.session_state.doc_name}`.")
 
 # Render Quick Starter Suggestions if only welcome message exists
 if len(st.session_state.messages) <= 1:
-    st.markdown("##### 💡 Quick Starters")
+    st.markdown("##### 💡 Construction Quick Starters")
     col1, col2, col3 = st.columns(3)
     if st.session_state.doc_name:
         with col1:
-            if st.button("📊 Summarize this document", use_container_width=True):
-                st.session_state.pending_prompt = "Please provide a concise summary of the key points in this uploaded document."
+            if st.button("📊 Summarize document specifications", use_container_width=True):
+                st.session_state.pending_prompt = "Please summarize the key construction specifications and requirements in this document."
                 st.rerun()
         with col2:
-            if st.button("🔍 Find key action items", use_container_width=True):
-                st.session_state.pending_prompt = "What are the main action items or takeaways in this document?"
+            if st.button("🔍 Check material BOQ / quantities", use_container_width=True):
+                st.session_state.pending_prompt = "Extract and list all materials and quantities mentioned in this document."
                 st.rerun()
         with col3:
-            if st.button("❓ Quiz me on this file", use_container_width=True):
-                st.session_state.pending_prompt = "Create 3 quiz questions based on the uploaded document."
+            if st.button("⚠️ Safety & IS Code compliance", use_container_width=True):
+                st.session_state.pending_prompt = "What safety measures and construction standards are outlined in this document?"
                 st.rerun()
     else:
         with col1:
-            if st.button("⚛️ Explain Quantum Computing", use_container_width=True):
-                st.session_state.pending_prompt = "Explain quantum computing in simple terms with an analogy."
+            if st.button("🧱 Bricks & Mortar for 10x10 ft wall", use_container_width=True):
+                st.session_state.pending_prompt = "Calculate the number of standard modular bricks, cement bags, and sand required for a 10 ft x 10 ft wall of 9-inch thickness with 1:6 mortar mix. Show step-by-step calculations."
                 st.rerun()
         with col2:
-            if st.button("🐍 Python File Automation Script", use_container_width=True):
-                st.session_state.pending_prompt = "Write a Python script to automatically organize files in a folder by extension."
+            if st.button("🏗️ M20 vs M25 Concrete mix ratios", use_container_width=True):
+                st.session_state.pending_prompt = "Explain the difference between M20 and M25 grade concrete, their nominal mix ratios, characteristic compressive strengths, and typical structural applications."
                 st.rerun()
         with col3:
-            if st.button("✍️ Draft a Professional Email", use_container_width=True):
-                st.session_state.pending_prompt = "Help me draft a polite follow-up email after a job interview."
+            if st.button("📐 Steel thumb rules for RCC slab", use_container_width=True):
+                st.session_state.pending_prompt = "What are the standard thumb rules for calculating steel reinforcement quantity in RCC slabs, beams, and columns according to Indian standard practices?"
                 st.rerun()
 
 # Render Chat History
